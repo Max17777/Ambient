@@ -1,0 +1,324 @@
+# Ambient User Feedback Integration Module
+
+This repository contains a lightweight, client-side feedback widget designed for integration with the Ambient AI interface. It deploys a pop-up survey upon the completion of a user session to collect data on response quality and interaction success.
+
+The collected data is structured for transmission to a designated analytics pool, enabling developers to perform targeted adjustments to Ambient's behavior.
+
+## 📋 Features
+
+- **Non-intrusive UI:** Clean, centered modal window that overlays the interface.
+- **Quick Assessment:** Two critical questions designed to minimize user fatigue while maximizing insight.
+- **One-Click Submission:** Simple checkbox interaction with a confirmation button.
+- **Data-Ready:** Outputs a structured JSON object ready for database insertion.
+- **Easy Integration:** Vanilla JavaScript with no external dependencies.
+
+## 🚀 Installation
+
+1. Copy the HTML and JavaScript code provided below into your project files.
+2. Ensure the script is loaded on pages where Ambient interactions occur.
+3. Configure the `API_ENDPOINT` variable in the `script.js` section to point to your backend server.
+
+## 🛠 Code Implementation
+
+Below is the complete source code for the feedback widget. You can save the styles and HTML structure directly into your component templates.
+
+### 1. HTML Structure & Styles
+
+Add the following markup to your application's body. It includes the CSS for the modal styling.
+
+```html
+<!-- Feedback Widget Container -->
+<div id="ambient-feedback-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-content">
+        <h3 class="modal-title">Rate Your Experience</h3>
+        <p class="modal-subtitle">Your feedback helps improve Ambient's accuracy.</p>
+
+        <!-- Question 1 -->
+        <div class="question-container">
+            <label class="question-label">1. Was the information provided factually correct?</label>
+            <div class="options-group">
+                <label class="option-item">
+                    <input type="radio" name="q1_accuracy" value="accurate"> Accurate
+                </label>
+                <label class="option-item">
+                    <input type="radio" name="q1_accuracy" value="inaccurate"> Inaccurate
+                </label>
+                <label class="option-item">
+                    <input type="radio" name="q1_accuracy" value="irrelevant"> Irrelevant
+                </label>
+            </div>
+        </div>
+
+        <!-- Question 2 -->
+        <div class="question-container">
+            <label class="question-label">2. Was the tone and style of the response appropriate?</label>
+            <div class="options-group">
+                <label class="option-item">
+                    <input type="radio" name="q2_tone" value="appropriate"> Yes, appropriate
+                </label>
+                <label class="option-item">
+                    <input type="radio" name="q2_tone" value="too_formal"> Too Formal
+                </label>
+                <label class="option-item">
+                    <input type="radio" name="q2_tone" value="incorrect_tone"> Needs Adjustment
+                </label>
+            </div>
+        </div>
+
+        <!-- Question 3 (Optional) -->
+        <div class="question-container">
+            <label class="question-label">3. Did this interaction solve your problem?</label>
+            <div class="options-group">
+                <label class="option-item">
+                    <input type="radio" name="q3_success" value="solved"> Solved
+                </label>
+                <label class="option-item">
+                    <input type="radio" name="q3_success" value="partial"> Partially
+                </label>
+                <label class="option-item">
+                    <input type="radio" name="q3_success" value="failed"> No
+                </label>
+            </div>
+        </div>
+
+        <button id="submit-feedback-btn" class="submit-btn">Okay</button>
+    </div>
+</div>
+
+<style>
+    .modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.6);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .modal-content {
+        background-color: #ffffff;
+        padding: 30px;
+        border-radius: 12px;
+        width: 400px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+        animation: fadeIn 0.3s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-title {
+        margin-top: 0;
+        color: #1a1a1a;
+        font-size: 1.5rem;
+        text-align: center;
+    }
+
+    .modal-subtitle {
+        text-align: center;
+        color: #666;
+        margin-bottom: 25px;
+    }
+
+    .question-container {
+        margin-bottom: 20px;
+    }
+
+    .question-label {
+        display: block;
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 10px;
+    }
+
+    .options-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .option-item {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        padding: 8px;
+        border-radius: 6px;
+        transition: background-color 0.2s;
+    }
+
+    .option-item:hover {
+        background-color: #f5f5f5;
+    }
+
+    .option-item input {
+        margin-right: 10px;
+        cursor: pointer;
+    }
+
+    .submit-btn {
+        width: 100%;
+        padding: 12px;
+        background-color: #0052CC;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.2s;
+        margin-top: 10px;
+    }
+
+    .submit-btn:hover {
+        background-color: #003eb3;
+    }
+</style>
+2. JavaScript Logic (script.js)
+Include this script to handle the pop-up logic and data submission.
+
+/**
+ * Ambient Feedback Controller
+ * Handles the visibility, data collection, and API transmission.
+ */
+const AmbientFeedback = {
+    
+    /**
+     * Initializes the event listeners.
+     * Call this function when the page loads.
+     */
+    init: function() {
+        const submitBtn = document.getElementById('submit-feedback-btn');
+        if (submitBtn) {
+            submitBtn.addEventListener('click', () => this.collectAndSend());
+        }
+    },
+
+    /**
+     * Opens the modal window.
+     * Call this function at the end of an Ambient session.
+     */
+    show: function() {
+        const modal = document.getElementById('ambient-feedback-modal');
+        if (modal) {
+            modal.style.display = 'flex';
+        }
+    },
+
+    /**
+     * Closes the modal window.
+     */
+    close: function() {
+        const modal = document.getElementById('ambient-feedback-modal');
+        if (modal) {
+            modal.style.display = 'none';
+            this.resetForm();
+        }
+    },
+
+    /**
+     * Resets form inputs.
+     */
+    resetForm: function() {
+        const inputs = document.querySelectorAll('#ambient-feedback-modal input[type="radio"]');
+        inputs.forEach(input => input.checked = false);
+    },
+
+    /**
+     * Collects data from the DOM and sends it to the server.
+     */
+    collectAndSend: function() {
+        // Helper to get selected value
+        const getVal = (name) => {
+            const el = document.querySelector(`input[name="${name}"]:checked`);
+            return el ? el.value : 'not_selected';
+        };
+
+        const payload = {
+            timestamp: new Date().toISOString(),
+            session_id: this.generateSessionID(),
+            feedback: {
+                accuracy: getVal('q1_accuracy'),
+                tone_style: getVal('q2_tone'),
+                problem_solved: getVal('q3_success')
+            }
+        };
+
+        // Validate basic input (optional, but recommended)
+        if (payload.feedback.accuracy === 'not_selected') {
+            alert("Please answer at least the first question regarding accuracy.");
+            return;
+        }
+
+        // Send data
+        this.sendToBackend(payload);
+    },
+
+    /**
+     * Performs the API POST request.
+     */
+    sendToBackend: function(data) {
+        // TODO: Replace with your actual API Endpoint
+        const API_ENDPOINT = 'https://api.your-backend.com/ambient/feedback-pool';
+
+        console.log("Submitting feedback:", data);
+
+        fetch(API_ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            if (response.ok) {
+                console.log("Feedback successfully recorded.");
+            } else {
+                console.error("Server error recording feedback.");
+            }
+        })
+        .catch(error => {
+            console.error("Network error:", error);
+        })
+        .finally(() => {
+            this.close();
+            // Optional: Show a thank you toast
+        });
+    },
+
+    /**
+     * Helper to generate a unique session ID if not provided.
+     */
+    generateSessionID: function() {
+        return 'sess_' + Math.random().toString(36).substr(2, 9);
+    }
+};
+
+// Auto-initialize when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    AmbientFeedback.init();
+    // Example trigger: You would call AmbientFeedback.show() via your main app logic
+    // AmbientFeedback.show(); 
+});
+📊 Data Structure for Analytics Pool
+The widget sends the following JSON object to your server. This structure is optimized for aggregation into reports regarding model behavior corrections.
+
+{
+  "timestamp": "2023-10-27T14:30:00.000Z",
+  "session_id": "sess_x8k2l9a1",
+  "feedback": {
+    "accuracy": "inaccurate",
+    "tone_style": "appropriate",
+    "problem_solved": "partial"
+  }
+}
+Reporting Insights for Developers
+Accuracy: "inaccurate" → Trigger: Data validation checks or retrieval mechanism audit.
+Tone: "incorrect_tone" → Trigger: Adjustment of system prompts (persona fine-tuning).
+Problem: "failed" → Trigger: General logic capability review.
